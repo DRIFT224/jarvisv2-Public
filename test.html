@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>JARVIS IRON VOICE</title>
+
+<style>
+
+body{
+    margin:0;
+    overflow:hidden;
+    background:radial-gradient(circle,#07131d,#000);
+    font-family:Arial;
+    color:#00eaff;
+}
+
+.hud{
+    position:absolute;
+    top:50%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    width:420px;
+    height:420px;
+}
+
+.ring{
+    position:absolute;
+    border-radius:50%;
+    border:2px solid rgba(0,234,255,0.4);
+}
+
+.r1{width:420px;height:420px;animation:spin 12s linear infinite;}
+.r2{width:320px;height:320px;top:50px;left:50px;animation:spin2 9s linear infinite;}
+.r3{width:220px;height:220px;top:100px;left:100px;animation:spin 6s linear infinite;}
+
+@keyframes spin{100%{transform:rotate(360deg);}}
+@keyframes spin2{100%{transform:rotate(-360deg);}}
+
+.core{
+    position:absolute;
+    width:120px;
+    height:120px;
+    top:150px;
+    left:150px;
+    border-radius:50%;
+    background:radial-gradient(circle,#00eaff,transparent);
+    box-shadow:0 0 40px #00eaff;
+}
+
+.center{
+    position:absolute;
+    width:100%;
+    top:45%;
+    text-align:center;
+    font-size:20px;
+    cursor:pointer;
+}
+
+#calendar{
+    position:absolute;
+    top:20px;
+    right:20px;
+    width:240px;
+    min-height:120px;
+    background:rgba(0,0,0,0.4);
+    border:1px solid rgba(0,234,255,0.4);
+    border-radius:12px;
+    padding:10px;
+    font-size:13px;
+    backdrop-filter:blur(5px);
+}
+
+#camera{
+    position:absolute;
+    bottom:20px;
+    left:20px;
+    width:280px;
+    border-radius:12px;
+    border:2px solid #00eaff;
+    box-shadow:0 0 20px #00eaff;
+    display:none;
+}
+
+#status{
+    position:absolute;
+    bottom:20px;
+    right:20px;
+    color:#00eaff;
+    font-size:14px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="hud">
+    <div class="ring r1"></div>
+    <div class="ring r2"></div>
+    <div class="ring r3"></div>
+    <div class="core"></div>
+
+    <div class="center" onclick="startJarvis()">
+        SYSTEM ACTIVE
+    </div>
+</div>
+
+<div id="calendar">📅 Keine Termine</div>
+
+<video id="camera" autoplay playsinline></video>
+
+<div id="status">JARVIS OFFLINE</div>
+
+<script>
+
+/* =========================
+   VARIABLEN
+========================= */
+
+let recognition;
+let cameraStream = null;
+
+let events =
+    JSON.parse(localStorage.getItem("jarvis_events")) || [];
+
+/* =========================
+   SPEICHERN
+========================= */
+
+function saveEvents(){
+    localStorage.setItem("jarvis_events", JSON.stringify(events));
+}
+
+function updateCalendar(){
+    const el = document.getElementById("calendar");
+
+    if(events.length === 0){
+        el.innerHTML = "📅 Keine Termine";
+        return;
+    }
+
+    el.innerHTML =
+        "📅<br><br>" +
+        events.map((e,i) => (i+1) + ". " + e).join("<br>");
+}
+
+/* =========================
+   🔊 SPEAK (NEU)
+========================= */
+
+function speak(text){
+
+    speechSynthesis.cancel();
+
+    const u = new SpeechSynthesisUtterance(text);
+
+    u.lang = "de-DE";
+    u.rate = 1;
+    u.pitch = 0.6;
+    u.volume = 1;
+
+    const voices = speechSynthesis.getVoices();
+
+    const germanVoice =
+        voices.find(v =>
+            v.lang === "de-DE" &&
+            v.name.toLowerCase().includes("female")
+        ) ||
+        voices.find(v => v.lang === "de-DE") ||
+        voices[0];
+
+    u.voice = germanVoice;
+
+    speechSynthesis.speak(u);
+}
+
+/* =========================
+   START
+========================= */
+
+function startJarvis(){
+
+    document.getElementById("status").innerHTML = "JARVIS ONLINE";
+
+    updateCalendar();
+
+    speak("Hallo Colin");
+
+    const d = new Date();
+    let h = d.getHours();
+    let m = d.getMinutes();
+
+    if(m < 10) m = "0" + m;
+
+    speak("Es ist " + h + ":" + m);
+
+    recognition =
+        new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+
+    recognition.lang = "de-DE";
+    recognition.continuous = true;
+    recognition.start();
+
+    recognition.onresult = function(event){
+
+        const cmd =
+            event.results[event.results.length - 1][0]
+            .transcript
+            .toLowerCase();
+
+        console.log(cmd);
+
+        /* =========================
+           🎵 MUSIK AN (NEU)
+        ========================= */
+
+        if(cmd.includes("musik an") || cmd.includes("spiele musik")){
+
+            speak("Ich starte deine Playlist");
+
+            window.open(
+                "https://open.spotify.com/playlist/37i9dQZF1F5p3rmiWPIYgZ?si=e36edc472a164fcc",
+                "_blank"
+            );
+
+            return;
+        }
+
+        /* =========================
+           KAMERA AN
+        ========================= */
+
+        if(cmd.includes("kamera an")){
+
+            speak("Aktiviere Kamera");
+
+            navigator.mediaDevices.getUserMedia({video:true,audio:false})
+            .then(stream => {
+
+                cameraStream = stream;
+
+                const video = document.getElementById("camera");
+
+                video.srcObject = stream;
+                video.style.display = "block";
+            })
+            .catch(() => speak("Kamera konnte nicht geöffnet werden"));
+
+            return;
+        }
+
+        /* =========================
+           KAMERA AUS
+        ========================= */
+
+        if(cmd.includes("kamera aus")){
+
+            speak("Deaktiviere Kamera");
+
+            if(cameraStream){
+                cameraStream.getTracks().forEach(t => t.stop());
+            }
+
+            document.getElementById("camera").style.display = "none";
+
+            return;
+        }
+
+        /* =========================
+           TERMIN
+        ========================= */
+
+        if(cmd.includes("termin hinzufügen")){
+
+            let text = cmd.replace("termin hinzufügen","").trim();
+
+            if(!text){
+                speak("Was soll ich speichern?");
+            } else {
+                events.push(text);
+                saveEvents();
+                updateCalendar();
+                speak("Termin gespeichert");
+            }
+
+            return;
+        }
+
+        if(cmd.includes("lösche termine") || cmd.includes("termine löschen")){
+
+            events = [];
+            saveEvents();
+            updateCalendar();
+            speak("Alle Termine wurden gelöscht");
+
+            return;
+        }
+
+        if(cmd.includes("lösche termin")){
+
+            let number = parseInt(cmd.replace("lösche termin","").trim()) - 1;
+
+            if(isNaN(number) || !events[number]){
+                speak("Dieser Termin existiert nicht");
+            } else {
+                events.splice(number,1);
+                saveEvents();
+                updateCalendar();
+                speak("Termin gelöscht");
+            }
+
+            return;
+        }
+
+        if(cmd.includes("zeige termine") || cmd.includes("welche termine habe ich")){
+
+            speak(events.length === 0 ?
+                "Du hast keine Termine" :
+                "Du hast " + events.length + " Termine"
+            );
+
+            return;
+        }
+
+        /* =========================
+           WETTER
+        ========================= */
+
+        if(cmd.includes("wetter in berlin") || cmd.includes("wie ist das wetter in berlin")){
+
+            speak("Ich hole das Wetter für Berlin");
+
+            fetch("https://api.openweathermap.org/data/2.5/weather?q=Berlin&units=metric&lang=de&appid=88a927710863c096e261e52fc145941b")
+            .then(r => r.json())
+            .then(data => {
+
+                const temp = Math.round(data.main.temp);
+                const desc = data.weather[0].description;
+
+                speak("In Berlin sind es " + temp + " Grad mit " + desc);
+            })
+            .catch(() => speak("Wetter konnte nicht geladen werden"));
+
+            return;
+        }
+
+        /* =========================
+           LINKS
+        ========================= */
+
+        if(cmd.includes("youtube")){
+            speak("Öffne YouTube");
+            window.open("https://youtube.com","_blank");
+            return;
+        }
+
+        if(cmd.includes("discord")){
+            speak("Öffne Discord");
+            window.open("https://discord.com/app","_blank");
+            return;
+        }
+
+        if(cmd.includes("chat g p t")){
+            speak("Öffne Chat GPT");
+            window.open("https://chat.openai.com","_blank");
+            return;
+        }
+
+        if(cmd.includes("google")){
+
+            let query = cmd.replace("google","").trim();
+
+            if(!query){
+                speak("Was soll ich googeln?");
+            } else {
+                speak("Ich google " + query);
+                window.open("https://www.google.com/search?q=" + encodeURIComponent(query), "_blank");
+            }
+
+            return;
+        }
+
+        /* =========================
+           UHRZEIT
+        ========================= */
+
+        if(cmd.includes("uhrzeit") || cmd.includes("wie spät")){
+
+            const now = new Date();
+            let hh = now.getHours();
+            let mm = now.getMinutes();
+
+            if(mm < 10) mm = "0" + mm;
+
+            speak("Es ist " + hh + ":" + mm);
+
+            return;
+        }
+
+        /* ========================= */
+
+        speak("Das habe ich nicht verstanden");
+    };
+
+    recognition.onend = () => recognition.start();
+}
+
+</script>
+
+</body>
+</html>
